@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KRMU Central Library | Seat & Study-Room Booking</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Boot Animation Overlay -->
+  <div id="bootScreen" class="boot-screen">
+    <div class="boot-grid-bg"></div>
+    <div class="boot-core">
+      <div class="reactor-ring">
+        <div class="ring-outer"></div>
+        <div class="ring-inner"></div>
+        <div class="reactor-emblem">KRMU</div>
+      </div>
+      <div class="boot-title">K.R. MANGALAM UNIVERSITY</div>
+      <div class="boot-subtitle">CENTRAL LIBRARY • LEVEL 2 SMART BOOKING OS</div>
+
+      <div class="boot-progress-wrap">
+        <div id="bootProgressBar" class="boot-progress-bar"></div>
+      </div>
+
+      <div id="bootLog" class="boot-log">Initializing Core Interface...</div>
+      <button id="skipBootBtn" class="boot-skip">Skip Boot Sequence ⏭</button>
+    </div>
+  </div>
+
+  <!-- Student Login Gate Modal -->
+  <div id="loginModal" class="login-overlay">
+    <div class="login-card">
+      <div class="login-badge">KRMU CENTRAL LIBRARY</div>
+      <h2>Student Portal Login</h2>
+      <p class="login-hint">
+        Sign in with your <strong>Roll Number</strong> and the <strong>last 3 digits</strong> of your Roll Number as password.
+      </p>
+
+      <form id="loginForm" class="login-form">
+        <div class="field">
+          <label for="loginRollNo">Student ID (Roll Number)</label>
+          <input type="text" id="loginRollNo" value="2501730349" required />
+        </div>
+        <div class="field">
+          <label for="loginPass">Password (Last 3 Digits of Roll No)</label>
+          <input type="password" id="loginPass" maxlength="3" placeholder="e.g. 349" required />
+        </div>
+        <div class="field">
+          <label for="loginName">Full Name</label>
+          <input type="text" id="loginName" value="Nikhil Kumar Sharma" required />
+        </div>
+        <div class="field">
+          <label for="loginProgramme">Programme</label>
+          <input type="text" id="loginProgramme" value="B.Tech CSE (AI & ML)" required />
+        </div>
+
+        <div id="loginError" class="login-error hidden"></div>
+
+        <div class="login-meta-row">
+          <button type="button" id="autofillPassBtn" class="btn-outline">Auto-Fill Last 3 Digits</button>
+          <button type="submit" class="btn-primary">Enter Library Portal →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Improved Sticky Navigation Bar -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <div class="nav-brand">
+        <div class="logo-badge">KRMU</div>
+        <div>
+          <h1>Central Library</h1>
+          <p>Level 2 • Sohna Road Campus</p>
+        </div>
+      </div>
+
+      <div class="nav-links" id="navLinks">
+        <a href="#floorMapSection" class="nav-link active" data-target="floorMapSection">Floor Map</a>
+        <a href="#reservationsSection" class="nav-link" data-target="reservationsSection">
+          My Bookings <span id="navBookingCount" class="nav-pill">0</span>
+        </a>
+        <a href="#cancellationSection" class="nav-link" data-target="cancellationSection">Cancel Booking</a>
+        <a href="#rulesSection" class="nav-link" data-target="rulesSection">Library Policy</a>
+      </div>
+
+      <div class="nav-actions">
+        <div class="occupancy-chip" id="navOccupancy">Free: --/--</div>
+        <div class="db-status" id="dbStatus">Connecting...</div>
+        <button id="insightsBtn" class="btn-outline nav-insights-btn">DBMS Insights</button>
+        <button id="logoutBtn" class="btn-outline nav-logout-btn" title="Switch Student / Sign Out">Switch User</button>
+        <button id="themeToggleBtn" class="icon-btn" title="Toggle Dark/Light Theme">🌙</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Quick Stats Banner -->
+    <section class="stats-bar">
+      <div class="stat-card">
+        <span class="stat-label">Total Spaces</span>
+        <strong id="statTotal">12</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Available Now</span>
+        <strong id="statAvailable" class="text-green">--</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Occupied</span>
+        <strong id="statOccupied" class="text-red">--</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Logged-In Roll No</span>
+        <strong id="statStudent">2501730349</strong>
+      </div>
+    </section>
+
+    <!-- Student Session & Filter Bar -->
+    <section class="card control-panel">
+      <div class="grid-inputs">
+        <div class="field">
+          <label for="rollNo">Student Roll No</label>
+          <input type="text" id="rollNo" value="2501730349" readonly />
+        </div>
+        <div class="field">
+          <label for="fullName">Full Name</label>
+          <input type="text" id="fullName" value="Nikhil Kumar Sharma" />
+        </div>
+        <div class="field">
+          <label for="programme">Programme</label>
+          <input type="text" id="programme" value="B.Tech CSE (AI & ML)" />
+        </div>
+        <div class="field">
+          <label for="bookingDate">Date</label>
+          <input type="date" id="bookingDate" />
+        </div>
+        <div class="field">
+          <label for="slotId">3-Hour Time Slot</label>
+          <select id="slotId">
+            <option value="1">09:00 AM - 12:00 PM</option>
+            <option value="2" selected>12:00 PM - 03:00 PM</option>
+            <option value="3">03:00 PM - 06:00 PM</option>
+            <option value="4">06:00 PM - 09:00 PM</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="zoneFilter">Zone Filter</label>
+          <select id="zoneFilter">
+            <option value="ALL">All Zones</option>
+            <option value="SILENT">Silent Reading (S1–S4)</option>
+            <option value="GROUP">Collaborative Rooms (G1–G4)</option>
+            <option value="DIGITAL">Digital Coding Pods (D1–D4)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="filter-toolbar">
+        <div class="field search-field">
+          <label for="seatSearch">Search Seat ID or Amenity</label>
+          <input type="text" id="seatSearch" placeholder="Search D3, G1, Monitor, TV, GPU..." />
+        </div>
+        <label class="toggle-chip">
+          <input type="checkbox" id="availableOnlyToggle" />
+          <span>Available Only</span>
+        </label>
+        <button type="button" id="clearFiltersBtn" class="btn-outline">Reset Filters</button>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <!-- Seat Grid -->
+      <section class="card" id="floorMapSection">
+        <div class="section-head">
+          <h2>Interactive Floor Map (Level 2)</h2>
+          <div class="legend">
+            <span class="dot avail"></span> Available
+            <span class="dot occupied"></span> Occupied
+          </div>
+        </div>
+        <div id="seatGrid" class="seat-grid"></div>
+      </section>
+
+      <!-- Right Column: My Reservations + Cancellation Section -->
+      <div class="right-stack">
+        <aside class="card" id="reservationsSection">
+          <div class="section-head">
+            <h2>My Reservations</h2>
+            <button class="btn-outline" id="refreshBtn">Refresh</button>
+          </div>
+          <div id="myBookingsList" class="bookings-list"></div>
+        </aside>
+
+        <!-- Dedicated Booking Cancellation Section -->
+        <section class="card cancel-section-card" id="cancellationSection">
+          <div class="section-head">
+            <h2>Booking Cancellation</h2>
+            <span class="cancel-tag">Instant Seat Release</span>
+          </div>
+          <p class="cancel-desc">
+            Select an active reservation below or enter a <strong>Booking ID</strong> (e.g., <code>KRMU-459569</code>) to release the seat back to the Level 2 floor map.
+          </p>
+
+          <form id="cancelForm" class="cancel-form">
+            <div class="field">
+              <label for="cancelBookingSelect">Active Reservation</label>
+              <select id="cancelBookingSelect">
+                <option value="">-- Choose active booking --</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cancelBookingIdInput">Or Enter Booking ID</label>
+              <input type="text" id="cancelBookingIdInput" placeholder="KRMU-XXXXXX" required />
+            </div>
+            <div class="field">
+              <label for="cancelReasonSelect">Cancellation Reason</label>
+              <select id="cancelReasonSelect">
+                <option value="Schedule changed / leaving library early">Schedule changed / leaving early</option>
+                <option value="Booked wrong date or time slot">Booked wrong date or time slot</option>
+                <option value="Switching to another study zone">Switching to another study zone</option>
+                <option value="Group session postponed">Group session postponed</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-danger cancel-submit-btn">Cancel Reservation & Release Seat</button>
+          </form>
+
+          <div class="recent-cancelled-wrap">
+            <h4>Recently Cancelled (This Student)</h4>
+            <div id="cancelledHistoryList" class="cancelled-history-list">
+              <p class="muted">No cancelled bookings yet.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Policy Strip -->
+    <section class="card policy-card" id="rulesSection">
+      <h3>Central Library DBMS Rules & Access Protocol</h3>
+      <ul>
+        <li><strong>Roll-No Credential Rule:</strong> Student ID is your Roll Number and your access PIN/password is the last 3 digits of your Roll Number.</li>
+        <li><strong>One Active Slot Rule:</strong> MySQL composite unique keys prevent booking multiple spaces in the same 3-hour window.</li>
+        <li><strong>Instant Cancellation Release:</strong> Cancelling a <code>CONFIRMED</code> or <code>CHECKED_IN</code> booking updates status to <code>CANCELLED</code>, frees the slot lock, and logs the reason in <code>booking_audit_log</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- Booking Confirmation Modal -->
+  <div id="bookingModal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="modalTitle">Reserve Space</h3>
+      <p id="modalDetails" class="muted"></p>
+      <div class="field" id="groupSizeWrapper">
+        <label for="groupSize">Group Size</label>
+        <input type="number" id="groupSize" min="1" max="6" value="1" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" id="closeModalBtn">Cancel</button>
+        <button class="btn-primary" id="confirmBookBtn">Confirm MySQL Booking</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Booking Pass Modal -->
+  <div id="passModal" class="modal hidden">
+    <div class="modal-box pass-modal-box">
+      <div class="pass-card" id="printablePassCard">
+        <div class="pass-header">
+          <span class="pass-kicker">KRMU CENTRAL LIBRARY • LEVEL 2</span>
+          <h3 id="passSeatTitle">Seat Pass</h3>
+        </div>
+        <div class="pass-pin-box">
+          <span>CHECK-IN PIN</span>
+          <strong id="passPinValue">0000</strong>
+        </div>
+        <div class="pass-grid">
+          <div><small>Booking ID</small><strong id="passBookingId">--</strong></div>
+          <div><small>Status</small><strong id="passStatus">--</strong></div>
+          <div><small>Student Roll No</small><strong id="passRollNo">--</strong></div>
+          <div><small>Date</small><strong id="passDate">--</strong></div>
+          <div class="pass-full"><small>Time Slot</small><strong id="passSlot">--</strong></div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" id="closePassModalBtn">Close</button>
+        <button class="btn-primary" id="printPassBtn">Print Pass 🖨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DBMS Capstone Insights Modal -->
+  <div id="insightsModal" class="modal hidden">
+    <div class="modal-box insights-modal-box">
+      <div class="section-head">
+        <h2>DBMS Capstone Insights (MySQL Live)</h2>
+        <button class="btn-outline" id="closeInsightsModalBtn">Close</button>
+      </div>
+
+      <h3 class="insights-subhead">View: vw_library_utilization_report</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Zone</th>
+              <th>Seats</th>
+              <th>Bookings</th>
+              <th>Checked-In</th>
+              <th>Cancelled</th>
+            </tr>
+          </thead>
+          <tbody id="utilizationTableBody">
+            <tr><td colspan="5" class="muted">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="insights-subhead">Trigger Log: booking_audit_log (Latest 15)</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Booking</th>
+              <th>Transition</th>
+              <th>Remarks</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="auditTableBody">
+            <tr><td colspan="5" class="muted">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>
