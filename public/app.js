@@ -1,6 +1,58 @@
 const API_BASE = '/api';
+const STORAGE_BOOKINGS_KEY = 'krmu_library_static_bookings_v1';
+const STORAGE_AUDIT_KEY = 'krmu_library_static_audit_v1';
+
+const EMBEDDED_LIBRARY_DATA = {
+  zones: [
+    { zone_id: 'SILENT', zone_name: 'Silent Reading Zone' },
+    { zone_id: 'GROUP', zone_name: 'Collaborative Rooms' },
+    { zone_id: 'DIGITAL', zone_name: 'Digital & Coding Pods' }
+  ],
+  seats: [
+    { seat_id: 'S1', zone_id: 'SILENT', zone_name: 'Silent Reading Zone', seat_label: 'Carrel S1', capacity: 1, amenities: 'Power Outlet, Reading Lamp', is_operational: 1 },
+    { seat_id: 'S2', zone_id: 'SILENT', zone_name: 'Silent Reading Zone', seat_label: 'Carrel S2', capacity: 1, amenities: 'Power Outlet, Reading Lamp', is_operational: 1 },
+    { seat_id: 'S3', zone_id: 'SILENT', zone_name: 'Silent Reading Zone', seat_label: 'Carrel S3', capacity: 1, amenities: 'Power Outlet, Window View', is_operational: 1 },
+    { seat_id: 'S4', zone_id: 'SILENT', zone_name: 'Silent Reading Zone', seat_label: 'Carrel S4', capacity: 1, amenities: 'Power Outlet, Reading Lamp', is_operational: 1 },
+    { seat_id: 'G1', zone_id: 'GROUP', zone_name: 'Collaborative Rooms', seat_label: 'Discussion Pod G1', capacity: 6, amenities: '65" Smart TV, Whiteboard, HDMI', is_operational: 1 },
+    { seat_id: 'G2', zone_id: 'GROUP', zone_name: 'Collaborative Rooms', seat_label: 'Discussion Pod G2', capacity: 6, amenities: '65" Smart TV, Whiteboard, HDMI', is_operational: 1 },
+    { seat_id: 'G3', zone_id: 'GROUP', zone_name: 'Collaborative Rooms', seat_label: 'Discussion Pod G3', capacity: 4, amenities: '43" Display, Glass Whiteboard', is_operational: 1 },
+    { seat_id: 'G4', zone_id: 'GROUP', zone_name: 'Collaborative Rooms', seat_label: 'Discussion Pod G4', capacity: 4, amenities: '43" Display, Glass Whiteboard', is_operational: 1 },
+    { seat_id: 'D1', zone_id: 'DIGITAL', zone_name: 'Digital & Coding Pods', seat_label: 'Coding Pod D1', capacity: 1, amenities: 'Dual 24" Monitors, 1Gbps LAN', is_operational: 1 },
+    { seat_id: 'D2', zone_id: 'DIGITAL', zone_name: 'Digital & Coding Pods', seat_label: 'Coding Pod D2', capacity: 1, amenities: 'Dual 24" Monitors, 1Gbps LAN', is_operational: 1 },
+    { seat_id: 'D3', zone_id: 'DIGITAL', zone_name: 'Digital & Coding Pods', seat_label: 'Coding Pod D3', capacity: 1, amenities: 'Dual 24" Monitors, 1Gbps LAN', is_operational: 1 },
+    { seat_id: 'D4', zone_id: 'DIGITAL', zone_name: 'Digital & Coding Pods', seat_label: 'Coding Pod D4', capacity: 1, amenities: 'Dual 24" Monitors, 1Gbps LAN', is_operational: 1 }
+  ],
+  initial_bookings: [
+    {
+      booking_id: 'KRMU-901001',
+      roll_no: '2501730453',
+      full_name: 'Prachi Sharma',
+      seat_id: 'D1',
+      seat_label: 'Coding Pod D1',
+      slot_id: 1,
+      slot_label: '09:00 AM - 12:00 PM',
+      booking_date: new Date().toISOString().split('T')[0],
+      group_size: 1,
+      checkin_pin: '4530',
+      status: 'CONFIRMED',
+      created_at: new Date().toISOString()
+    }
+  ],
+  initial_audit_logs: [
+    {
+      log_id: 1,
+      booking_id: 'KRMU-901001',
+      old_status: null,
+      new_status: 'CONFIRMED',
+      remarks: 'Initial seed reservation for Prachi Sharma',
+      changed_at: new Date().toISOString()
+    }
+  ]
+};
+
 let selectedSeat = null;
 let cachedSeats = [];
+let isStaticFallbackMode = false;
 
 // Elements
 const rollNoEl = document.getElementById('rollNo');
@@ -42,6 +94,71 @@ function getApiErrorMessage(data, fallback) {
   return data.error || fallback;
 }
 
+/* ================= LOCAL STORAGE STORE (FOR NETLIFY) ================= */
+function ensureLocalStore() {
+  if (!localStorage.getItem(STORAGE_BOOKINGS_KEY)) {
+    localStorage.setItem(STORAGE_BOOKINGS_KEY, JSON.stringify(EMBEDDED_LIBRARY_DATA.initial_bookings));
+  }
+  if (!localStorage.getItem(STORAGE_AUDIT_KEY)) {
+    localStorage.setItem(STORAGE_AUDIT_KEY, JSON.stringify(EMBEDDED_LIBRARY_DATA.initial_audit_logs));
+  }
+}
+
+function getLocalBookings() {
+  ensureLocalStore();
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_BOOKINGS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalBookings(list) {
+  localStorage.setItem(STORAGE_BOOKINGS_KEY, JSON.stringify(list));
+}
+
+function getLocalAuditLogs() {
+  ensureLocalStore();
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_AUDIT_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function addLocalAuditLog(bookingId, oldStatus, newStatus, remarks) {
+  const logs = getLocalAuditLogs();
+  const nextId = logs.length ? Math.max(...logs.map(l => Number(l.log_id) || 0)) + 1 : 1;
+  logs.unshift({
+    log_id: nextId,
+    booking_id: bookingId,
+    old_status: oldStatus,
+    new_status: newStatus,
+    remarks,
+    changed_at: new Date().toISOString()
+  });
+  localStorage.setItem(STORAGE_AUDIT_KEY, JSON.stringify(logs));
+}
+
+function buildStaticSeats(dateStr, slotIdNum) {
+  const bookings = getLocalBookings();
+  return EMBEDDED_LIBRARY_DATA.seats.map(seat => {
+    const match = bookings.find(
+      b =>
+        b.seat_id === seat.seat_id &&
+        String(b.booking_date).split('T')[0] === dateStr &&
+        Number(b.slot_id) === slotIdNum &&
+        ['CONFIRMED', 'CHECKED_IN'].includes(b.status)
+    );
+    return {
+      ...seat,
+      booking_id: match ? match.booking_id : null,
+      booked_by: match ? match.roll_no : null,
+      is_booked: match ? 1 : 0
+    };
+  });
+}
+
 /* ================= BOOT ANIMATION SEQUENCE ================= */
 function runBootSequence() {
   const bootScreen = document.getElementById('bootScreen');
@@ -51,8 +168,8 @@ function runBootSequence() {
 
   const steps = [
     { pct: 25, text: 'Mounting KRMU Central Library Level 2 Grid...' },
-    { pct: 55, text: 'Handshaking with TiDB / MySQL (krmu_library_db)...' },
-    { pct: 85, text: 'Verifying Slot Lock & Audit Log Integrity...' },
+    { pct: 55, text: 'Loading Shared Library Dataset...' },
+    { pct: 85, text: 'Verifying Seat Slots & Audit Log...' },
     { pct: 100, text: 'System Online. Please Authenticate Student ID.' }
   ];
 
@@ -233,28 +350,86 @@ function renderSeatGrid() {
   }).join('');
 }
 
-/* ================= API CALLS ================= */
+function updateSeatStats() {
+  const occupiedCount = cachedSeats.filter(s => Boolean(s.booking_id)).length;
+  const availCount = cachedSeats.length - occupiedCount;
+  document.getElementById('statTotal').textContent = cachedSeats.length;
+  document.getElementById('statAvailable').textContent = availCount;
+  document.getElementById('statOccupied').textContent = occupiedCount;
+  document.getElementById('navOccupancy').textContent = `Free: ${availCount}/${cachedSeats.length}`;
+}
+
+/* ================= API CALLS WITH EMBEDDED FALLBACK ================= */
 async function loadSeats() {
   try {
     const res = await fetch(`${API_BASE}/seats?date=${dateEl.value}&slot_id=${slotEl.value}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error('Backend API unavailable');
+    }
     const data = await res.json();
-    if (!res.ok) throw new Error(getApiErrorMessage(data, 'Failed to load seats'));
-
     cachedSeats = Array.isArray(data) ? data : [];
+    isStaticFallbackMode = false;
     dbStatusEl.textContent = '● SQL Online';
-
-    const occupiedCount = cachedSeats.filter(s => Boolean(s.booking_id)).length;
-    const availCount = cachedSeats.length - occupiedCount;
-
-    document.getElementById('statTotal').textContent = cachedSeats.length;
-    document.getElementById('statAvailable').textContent = availCount;
-    document.getElementById('statOccupied').textContent = occupiedCount;
-    document.getElementById('navOccupancy').textContent = `Free: ${availCount}/${cachedSeats.length}`;
-
+    updateSeatStats();
     renderSeatGrid();
   } catch (err) {
-    dbStatusEl.textContent = '● Offline';
+    cachedSeats = buildStaticSeats(dateEl.value, Number(slotEl.value));
+    isStaticFallbackMode = true;
+    dbStatusEl.textContent = '● Shared Data';
+    updateSeatStats();
+    renderSeatGrid();
   }
+}
+
+function renderBookingsFromList(bookings) {
+  const activeBookings = bookings.filter(b => ['CONFIRMED', 'CHECKED_IN'].includes(b.status));
+  const cancelledBookings = bookings.filter(b => b.status === 'CANCELLED');
+
+  document.getElementById('navBookingCount').textContent = activeBookings.length;
+
+  cancelBookingSelectEl.innerHTML =
+    `<option value="">-- Choose active booking (${activeBookings.length}) --</option>` +
+    activeBookings.map(b => {
+      const d = String(b.booking_date).split('T')[0];
+      return `<option value="${b.booking_id}">${b.booking_id} • ${b.seat_id} (${d} • ${b.slot_label})</option>`;
+    }).join('');
+
+  if (!cancelledBookings.length) {
+    cancelledHistoryListEl.innerHTML = '<p class="muted">No cancelled bookings yet.</p>';
+  } else {
+    cancelledHistoryListEl.innerHTML = cancelledBookings.slice(0, 4).map(b => {
+      const d = String(b.booking_date).split('T')[0];
+      return `<div class="cancelled-pill-row"><strong>${b.booking_id}</strong> • ${b.seat_id} (${d} • ${b.slot_label})</div>`;
+    }).join('');
+  }
+
+  if (!activeBookings.length) {
+    bookingsListEl.innerHTML = '<p class="muted">No active bookings found for this Roll No.</p>';
+    return;
+  }
+
+  bookingsListEl.innerHTML = activeBookings.map(b => {
+    const dateStr = String(b.booking_date).split('T')[0];
+    const safeLabel = encodeURIComponent(b.seat_label);
+    const safeSlot = encodeURIComponent(b.slot_label);
+    return `
+      <div class="booking-item">
+        <h4>${b.seat_id} — ${b.seat_label} (${b.status})</h4>
+        <div class="booking-meta">
+          <strong>ID:</strong> ${b.booking_id} | <strong>PIN:</strong> ${b.checkin_pin}<br/>
+          <strong>Date:</strong> ${dateStr} • ${b.slot_label}
+        </div>
+        <div class="booking-actions">
+          <button class="btn-outline" onclick="openPassModal('${b.booking_id}', '${b.seat_id}', '${safeLabel}', '${b.checkin_pin}', '${b.status}', '${b.roll_no}', '${dateStr}', '${safeSlot}')">Pass</button>
+          ${b.status === 'CONFIRMED' ? `
+            <button class="btn-primary" onclick="checkInBooking('${b.booking_id}', '${b.checkin_pin}')">Check In (PIN)</button>
+          ` : ''}
+          <button class="btn-danger" onclick="prepareCancellation('${b.booking_id}')">Cancel</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 async function loadMyBookings() {
@@ -264,59 +439,17 @@ async function loadMyBookings() {
 
   try {
     const res = await fetch(`${API_BASE}/bookings/${encodeURIComponent(roll)}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error('Backend API unavailable');
+    }
     const data = await res.json();
-    if (!res.ok) throw new Error(getApiErrorMessage(data, 'Failed to load bookings'));
-
-    const bookings = Array.isArray(data) ? data : [];
-    const activeBookings = bookings.filter(b => ['CONFIRMED', 'CHECKED_IN'].includes(b.status));
-    const cancelledBookings = bookings.filter(b => b.status === 'CANCELLED');
-
-    document.getElementById('navBookingCount').textContent = activeBookings.length;
-
-    cancelBookingSelectEl.innerHTML =
-      `<option value="">-- Choose active booking (${activeBookings.length}) --</option>` +
-      activeBookings.map(b => {
-        const d = String(b.booking_date).split('T')[0];
-        return `<option value="${b.booking_id}">${b.booking_id} • ${b.seat_id} (${d} • ${b.slot_label})</option>`;
-      }).join('');
-
-    if (!cancelledBookings.length) {
-      cancelledHistoryListEl.innerHTML = '<p class="muted">No cancelled bookings yet.</p>';
-    } else {
-      cancelledHistoryListEl.innerHTML = cancelledBookings.slice(0, 4).map(b => {
-        const d = String(b.booking_date).split('T')[0];
-        return `<div class="cancelled-pill-row"><strong>${b.booking_id}</strong> • ${b.seat_id} (${d} • ${b.slot_label})</div>`;
-      }).join('');
-    }
-
-    if (!activeBookings.length) {
-      bookingsListEl.innerHTML = '<p class="muted">No active bookings found in SQL for this Roll No.</p>';
-      return;
-    }
-
-    bookingsListEl.innerHTML = activeBookings.map(b => {
-      const dateStr = String(b.booking_date).split('T')[0];
-      const safeLabel = encodeURIComponent(b.seat_label);
-      const safeSlot = encodeURIComponent(b.slot_label);
-      return `
-        <div class="booking-item">
-          <h4>${b.seat_id} — ${b.seat_label} (${b.status})</h4>
-          <div class="booking-meta">
-            <strong>ID:</strong> ${b.booking_id} | <strong>PIN:</strong> ${b.checkin_pin}<br/>
-            <strong>Date:</strong> ${dateStr} • ${b.slot_label}
-          </div>
-          <div class="booking-actions">
-            <button class="btn-outline" onclick="openPassModal('${b.booking_id}', '${b.seat_id}', '${safeLabel}', '${b.checkin_pin}', '${b.status}', '${b.roll_no}', '${dateStr}', '${safeSlot}')">Pass</button>
-            ${b.status === 'CONFIRMED' ? `
-              <button class="btn-primary" onclick="checkInBooking('${b.booking_id}', '${b.checkin_pin}')">Check In (PIN)</button>
-            ` : ''}
-            <button class="btn-danger" onclick="prepareCancellation('${b.booking_id}')">Cancel</button>
-          </div>
-        </div>
-      `;
-    }).join('');
+    isStaticFallbackMode = false;
+    renderBookingsFromList(Array.isArray(data) ? data : []);
   } catch (err) {
-    bookingsListEl.innerHTML = `<p class="muted">${err.message || 'Start FastAPI backend to load reservations.'}</p>`;
+    isStaticFallbackMode = true;
+    const bookings = getLocalBookings().filter(b => b.roll_no === roll);
+    renderBookingsFromList(bookings);
   }
 }
 
@@ -351,6 +484,20 @@ document.getElementById('cancelForm').addEventListener('submit', async (e) => {
 });
 
 window.cancelBooking = async (booking_id, reason = 'Cancelled by student') => {
+  if (isStaticFallbackMode) {
+    const list = getLocalBookings();
+    const target = list.find(b => b.booking_id === booking_id && ['CONFIRMED', 'CHECKED_IN'].includes(b.status));
+    if (!target) return showToast('Active booking not found.', true);
+    const oldStatus = target.status;
+    target.status = 'CANCELLED';
+    saveLocalBookings(list);
+    addLocalAuditLog(booking_id, oldStatus, 'CANCELLED', reason);
+    showToast(`Booking ${booking_id} cancelled (browser session).`);
+    loadSeats();
+    loadMyBookings();
+    return;
+  }
+
   const res = await fetch(`${API_BASE}/bookings/${encodeURIComponent(booking_id)}/cancel`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -359,7 +506,7 @@ window.cancelBooking = async (booking_id, reason = 'Cancelled by student') => {
   const data = await res.json();
   if (!res.ok) return showToast(getApiErrorMessage(data, 'Cancellation failed.'), true);
 
-  showToast(data.message || 'Booking cancelled in SQL database.');
+  showToast(data.message || 'Booking cancelled.');
   loadSeats();
   loadMyBookings();
 };
@@ -390,9 +537,28 @@ document.getElementById('insightsBtn').addEventListener('click', async () => {
   auditBody.innerHTML = '<tr><td colspan="5" class="muted">Loading audit log...</td></tr>';
 
   try {
-    const res = await fetch(`${API_BASE}/insights`);
-    const data = await res.json();
-    if (!res.ok) throw new Error(getApiErrorMessage(data, 'Failed to load insights'));
+    let data;
+    if (isStaticFallbackMode) {
+      const allBookings = getLocalBookings();
+      const utilization = EMBEDDED_LIBRARY_DATA.zones.map(z => {
+        const zoneSeats = EMBEDDED_LIBRARY_DATA.seats.filter(s => s.zone_id === z.zone_id);
+        const seatIds = new Set(zoneSeats.map(s => s.seat_id));
+        const zoneBookings = allBookings.filter(b => seatIds.has(b.seat_id));
+        return {
+          zone_id: z.zone_id,
+          zone_name: z.zone_name,
+          total_seats: zoneSeats.length,
+          total_bookings: zoneBookings.length,
+          checked_in_count: zoneBookings.filter(b => ['CHECKED_IN', 'COMPLETED'].includes(b.status)).length,
+          cancelled_count: zoneBookings.filter(b => b.status === 'CANCELLED').length
+        };
+      });
+      data = { utilization, auditLogs: getLocalAuditLogs().slice(0, 15) };
+    } else {
+      const res = await fetch(`${API_BASE}/insights`);
+      data = await res.json();
+      if (!res.ok) throw new Error(getApiErrorMessage(data, 'Failed to load insights'));
+    }
 
     utilBody.innerHTML = (data.utilization || []).map(row => `
       <tr>
@@ -450,6 +616,45 @@ document.getElementById('confirmBookBtn').onclick = async () => {
     group_size: Number(document.getElementById('groupSize').value)
   };
 
+  if (isStaticFallbackMode) {
+    const list = getLocalBookings();
+    const conflict = list.find(
+      b =>
+        b.seat_id === payload.seat_id &&
+        String(b.booking_date).split('T')[0] === payload.booking_date &&
+        Number(b.slot_id) === payload.slot_id &&
+        ['CONFIRMED', 'CHECKED_IN'].includes(b.status)
+    );
+    document.getElementById('bookingModal').classList.add('hidden');
+    if (conflict) return showToast('Seat already booked for this date and slot.', true);
+
+    const booking_id = 'KRMU-' + String(Math.floor(100000 + Math.random() * 900000));
+    const pin = String(Math.floor(1000 + Math.random() * 9000));
+    const slotLabel = slotEl.options[slotEl.selectedIndex]?.text || `Slot ${payload.slot_id}`;
+
+    list.unshift({
+      booking_id,
+      roll_no: payload.roll_no,
+      full_name: payload.full_name,
+      seat_id: payload.seat_id,
+      seat_label: selectedSeat.label,
+      slot_id: payload.slot_id,
+      slot_label: slotLabel,
+      booking_date: payload.booking_date,
+      group_size: payload.group_size,
+      checkin_pin: pin,
+      status: 'CONFIRMED',
+      created_at: new Date().toISOString()
+    });
+    saveLocalBookings(list);
+    addLocalAuditLog(booking_id, null, 'CONFIRMED', 'Booked in shared Netlify view');
+    showToast(`Booked ${selectedSeat.seatId}! ID: ${booking_id} | PIN: ${pin}`);
+    cancelBookingIdInputEl.value = booking_id;
+    loadSeats();
+    loadMyBookings();
+    return;
+  }
+
   const res = await fetch(`${API_BASE}/bookings`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -467,6 +672,20 @@ document.getElementById('confirmBookBtn').onclick = async () => {
 };
 
 window.checkInBooking = async (booking_id, pin) => {
+  if (isStaticFallbackMode) {
+    const list = getLocalBookings();
+    const target = list.find(b => b.booking_id === booking_id);
+    if (!target) return showToast('Booking not found.', true);
+    if (target.checkin_pin !== pin) return showToast('Invalid PIN.', true);
+    target.status = 'CHECKED_IN';
+    saveLocalBookings(list);
+    addLocalAuditLog(booking_id, 'CONFIRMED', 'CHECKED_IN', 'Checked in via PIN');
+    showToast('Checked in successfully');
+    loadSeats();
+    loadMyBookings();
+    return;
+  }
+
   const res = await fetch(`${API_BASE}/bookings/checkin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
