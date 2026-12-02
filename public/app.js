@@ -87,8 +87,8 @@ loginFormEl.addEventListener('submit', (e) => {
   e.preventDefault();
   const roll = loginRollNoEl.value.trim();
   const pass = loginPassEl.value.trim();
-  const name = loginNameEl.value.trim() || 'Student';
-  const prog = loginProgrammeEl.value.trim() || 'B.Tech CSE';
+  const name = loginNameEl.value.trim() || 'Prachi Sharma';
+  const prog = loginProgrammeEl.value.trim() || 'B.Tech CSE (AI & ML)';
   const expectedPass = getExpectedPass(roll);
 
   if (roll.length < 3) {
@@ -259,7 +259,6 @@ async function loadMyBookings() {
 
     document.getElementById('navBookingCount').textContent = activeBookings.length;
 
-    // Populate Cancellation Dropdown with Active Bookings
     cancelBookingSelectEl.innerHTML =
       `<option value="">-- Choose active booking (${activeBookings.length}) --</option>` +
       activeBookings.map(b => {
@@ -267,7 +266,6 @@ async function loadMyBookings() {
         return `<option value="${b.booking_id}">${b.booking_id} • ${b.seat_id} (${d} • ${b.slot_label})</option>`;
       }).join('');
 
-    // Render Cancelled History List
     if (!cancelledBookings.length) {
       cancelledHistoryListEl.innerHTML = '<p class="muted">No cancelled bookings yet.</p>';
     } else {
@@ -277,7 +275,6 @@ async function loadMyBookings() {
       }).join('');
     }
 
-    // Render Active / All Reservations List
     if (!activeBookings.length) {
       bookingsListEl.innerHTML = '<p class="muted">No active bookings found in MySQL for this Roll No.</p>';
       return;
@@ -450,7 +447,6 @@ document.getElementById('confirmBookBtn').onclick = async () => {
   if (!res.ok) return showToast(data.error, true);
 
   showToast(`Booked ${selectedSeat.seatId}! ID: ${data.booking_id} | PIN: ${data.checkin_pin}`);
-  // Pre-fill the new Booking ID into the Cancellation section for instant access
   cancelBookingIdInputEl.value = data.booking_id;
   loadSeats();
   loadMyBookings();

@@ -12,7 +12,7 @@ const pool = mysql.createPool({
   host: '127.0.0.1',
   port: 3306,
   user: 'root',
-  password: '(your_mysql_password)',
+  password: '123',
   database: 'krmu_library_db',
   waitForConnections: true,
   connectionLimit: 10
