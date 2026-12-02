@@ -22,7 +22,13 @@
   --border: #334155;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
 html { scroll-behavior: smooth; }
 body { background: var(--bg); color: var(--text); transition: background 0.25s, color 0.25s; }
 

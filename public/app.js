@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:3000/api';
+const API_BASE = '/api';
 let selectedSeat = null;
 let cachedSeats = [];
 
@@ -33,6 +33,15 @@ const loginErrorEl = document.getElementById('loginError');
 // Default date to today
 dateEl.value = new Date().toISOString().split('T')[0];
 
+function getApiErrorMessage(data, fallback) {
+  if (!data) return fallback;
+  if (typeof data.detail === 'string') return data.detail;
+  if (Array.isArray(data.detail) && data.detail.length) {
+    return data.detail.map(item => item.msg || JSON.stringify(item)).join('; ');
+  }
+  return data.error || fallback;
+}
+
 /* ================= BOOT ANIMATION SEQUENCE ================= */
 function runBootSequence() {
   const bootScreen = document.getElementById('bootScreen');
@@ -42,8 +51,8 @@ function runBootSequence() {
 
   const steps = [
     { pct: 25, text: 'Mounting KRMU Central Library Level 2 Grid...' },
-    { pct: 55, text: 'Handshaking with MySQL 8.0 (krmu_library_db)...' },
-    { pct: 85, text: 'Verifying Trigger & Slot Lock Integrity...' },
+    { pct: 55, text: 'Handshaking with TiDB / MySQL (krmu_library_db)...' },
+    { pct: 85, text: 'Verifying Slot Lock & Audit Log Integrity...' },
     { pct: 100, text: 'System Online. Please Authenticate Student ID.' }
   ];
 
@@ -228,9 +237,11 @@ function renderSeatGrid() {
 async function loadSeats() {
   try {
     const res = await fetch(`${API_BASE}/seats?date=${dateEl.value}&slot_id=${slotEl.value}`);
-    const seats = await res.json();
-    cachedSeats = Array.isArray(seats) ? seats : [];
-    dbStatusEl.textContent = '● MySQL Online';
+    const data = await res.json();
+    if (!res.ok) throw new Error(getApiErrorMessage(data, 'Failed to load seats'));
+
+    cachedSeats = Array.isArray(data) ? data : [];
+    dbStatusEl.textContent = '● SQL Online';
 
     const occupiedCount = cachedSeats.filter(s => Boolean(s.booking_id)).length;
     const availCount = cachedSeats.length - occupiedCount;
@@ -252,8 +263,11 @@ async function loadMyBookings() {
   if (!roll) return;
 
   try {
-    const res = await fetch(`${API_BASE}/bookings/${roll}`);
-    const bookings = await res.json();
+    const res = await fetch(`${API_BASE}/bookings/${encodeURIComponent(roll)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(getApiErrorMessage(data, 'Failed to load bookings'));
+
+    const bookings = Array.isArray(data) ? data : [];
     const activeBookings = bookings.filter(b => ['CONFIRMED', 'CHECKED_IN'].includes(b.status));
     const cancelledBookings = bookings.filter(b => b.status === 'CANCELLED');
 
@@ -276,7 +290,7 @@ async function loadMyBookings() {
     }
 
     if (!activeBookings.length) {
-      bookingsListEl.innerHTML = '<p class="muted">No active bookings found in MySQL for this Roll No.</p>';
+      bookingsListEl.innerHTML = '<p class="muted">No active bookings found in SQL for this Roll No.</p>';
       return;
     }
 
@@ -302,7 +316,7 @@ async function loadMyBookings() {
       `;
     }).join('');
   } catch (err) {
-    bookingsListEl.innerHTML = '<p class="muted">Start Node server to load reservations.</p>';
+    bookingsListEl.innerHTML = `<p class="muted">${err.message || 'Start FastAPI backend to load reservations.'}</p>`;
   }
 }
 
@@ -343,9 +357,9 @@ window.cancelBooking = async (booking_id, reason = 'Cancelled by student') => {
     body: JSON.stringify({ reason })
   });
   const data = await res.json();
-  if (!res.ok) return showToast(data.error || 'Cancellation failed.', true);
+  if (!res.ok) return showToast(getApiErrorMessage(data, 'Cancellation failed.'), true);
 
-  showToast(data.message || 'Booking cancelled in MySQL.');
+  showToast(data.message || 'Booking cancelled in SQL database.');
   loadSeats();
   loadMyBookings();
 };
@@ -378,7 +392,7 @@ document.getElementById('insightsBtn').addEventListener('click', async () => {
   try {
     const res = await fetch(`${API_BASE}/insights`);
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Failed to load insights');
+    if (!res.ok) throw new Error(getApiErrorMessage(data, 'Failed to load insights'));
 
     utilBody.innerHTML = (data.utilization || []).map(row => `
       <tr>
@@ -444,7 +458,7 @@ document.getElementById('confirmBookBtn').onclick = async () => {
   const data = await res.json();
 
   document.getElementById('bookingModal').classList.add('hidden');
-  if (!res.ok) return showToast(data.error, true);
+  if (!res.ok) return showToast(getApiErrorMessage(data, 'Booking failed'), true);
 
   showToast(`Booked ${selectedSeat.seatId}! ID: ${data.booking_id} | PIN: ${data.checkin_pin}`);
   cancelBookingIdInputEl.value = data.booking_id;
@@ -459,7 +473,7 @@ window.checkInBooking = async (booking_id, pin) => {
     body: JSON.stringify({ booking_id, pin })
   });
   const data = await res.json();
-  if (!res.ok) return showToast(data.error, true);
+  if (!res.ok) return showToast(getApiErrorMessage(data, 'Check-in failed'), true);
   showToast(data.message);
   loadSeats();
   loadMyBookings();
